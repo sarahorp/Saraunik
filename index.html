@@ -83,7 +83,6 @@ body.admin .admin-box{display:block}
 .thanks h2{font-size:1.8rem;margin-bottom:10px}
 dialog{border:0;border-radius:var(--r);padding:24px;max-width:380px;width:92%;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(20,15,35,.55)}
-dialog textarea{height:200px;font:.8rem/1.4 ui-monospace,monospace}
 footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px}
 @media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
 </style>
@@ -94,7 +93,7 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
   <div class="wrap">
     <span><strong>Sara-modus:</strong> trykk på en dag og kryss av timene som er opptatt.</span>
     <span class="row">
-      <button id="publishBtn">Lagre til GitHub</button>
+      <button id="publishBtn">Lagre endringer</button>
       <button id="logoutBtn">Logg ut</button>
     </span>
   </div>
@@ -183,23 +182,14 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
   </form>
 </dialog>
 
-<dialog id="pubDlg">
-  <h3 style="margin-bottom:8px">Lagre til GitHub</h3>
-  <p class="sub">Kopier teksten under. Lim den inn i filen <b>availability.json</b> i GitHub-repoet og trykk «Commit changes». Etter et minutt ser kundene endringene.</p>
-  <textarea id="json" readonly></textarea>
-  <div class="row" style="margin-top:12px">
-    <button class="btn" id="copyJson">Kopier</button>
-    <button class="btn ghost" id="closePub">Lukk</button>
-  </div>
-</dialog>
-
 <script>
 /* ============ INNSTILLINGER – endre disse ============ */
 const CONFIG = {
-  saraEmail: "sara@dinepost.no",          // hit havner bestillingene (hvis Formspree ikke brukes)
-  formspree: "https://formspree.io/f/mpprwplk",                           // valgfritt: https://formspree.io/f/xxxxxxx – sender e-post automatisk
-  pin: "1234",                             // PIN for Sara-modus (bytt denne!)
-  openWeekdays: [1,2,3,4,5,6],             // 0=søn, 1=man ... 6=lør
+  saraEmail: "sara@dinepost.no",
+  formspree: "https://formspree.io/f/mpprwplk",
+  sheetUrl: "https://script.google.com/macros/s/AKfycbxL6vHNYg5SfgA7fKX1iXshAGdpq-59MAXri-iHof_0ua-OhCIAHnRH5gNQkqGwEzUOng/exec",
+  pin: "1234",
+  openWeekdays: [1,2,3,4,5,6],
   hours: ["10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00"],
   monthsAhead: 6
 };
@@ -216,13 +206,14 @@ let data={blockedDays:[],blockedSlots:{}};
 let admin=false, view=new Date(today.getFullYear(),today.getMonth(),1), selDate=null, selTime=null;
 
 /* ---------- lagring ---------- */
-function loadDraft(){try{return JSON.parse(localStorage.getItem("sara_draft"))}catch(e){return null}}
-function saveDraft(){try{localStorage.setItem("sara_draft",JSON.stringify(data))}catch(e){}}
 async function init(){
   try{
-    const r=await fetch("availability.json?v="+Date.now());
+    const url=CONFIG.sheetUrl&&CONFIG.sheetUrl.startsWith("http")
+      ? CONFIG.sheetUrl+"?t="+Date.now()
+      : "availability.json?v="+Date.now();
+    const r=await fetch(url);
     if(r.ok){const j=await r.json(); data={blockedDays:j.blockedDays||[],blockedSlots:j.blockedSlots||{}}}
-  }catch(e){/* ingen fil ennå: alt er ledig */}
+  }catch(e){/* bruker tom kalender hvis nettverk feiler */}
   renderCal(); renderSlots();
 }
 
@@ -291,17 +282,17 @@ $("slots").addEventListener("click",e=>{
     const arr=data.blockedSlots[selDate]||(data.blockedSlots[selDate]=[]);
     const i=arr.indexOf(t); i>=0?arr.splice(i,1):arr.push(t);
     if(!arr.length)delete data.blockedSlots[selDate];
-    saveDraft(); renderCal(); renderSlots();
+    renderCal(); renderSlots();
   }else{selTime=t;renderSlots()}
 });
 $("toggleDay").onclick=()=>{
   const i=data.blockedDays.indexOf(selDate);
   i>=0?data.blockedDays.splice(i,1):data.blockedDays.push(selDate);
-  saveDraft(); renderCal(); renderSlots();
+  renderCal(); renderSlots();
 };
 $("clearDay").onclick=()=>{
   data.blockedDays=data.blockedDays.filter(k=>k!==selDate); delete data.blockedSlots[selDate];
-  saveDraft(); renderCal(); renderSlots();
+  renderCal(); renderSlots();
 };
 
 /* ---------- skjema ---------- */
@@ -336,6 +327,10 @@ $("form").addEventListener("submit",async e=>{
     }else{
       location.href="mailto:"+CONFIG.saraEmail+"?subject="+encodeURIComponent("Timebestilling – "+when)+"&body="+encodeURIComponent(body);
     }
+    if(CONFIG.sheetUrl&&CONFIG.sheetUrl.startsWith("http")){
+      fetch(CONFIG.sheetUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},
+        body:JSON.stringify({action:"newBooking",tidspunkt:when,navn:name,epost:email,mobil:phone,motiv:note||"–"})});
+    }
     $("thanksText").textContent=CONFIG.formspree
       ?`Bestillingen for ${when} er sendt. Du hører fra meg på ${email} eller mobil ${phone}.`
       :`E-postprogrammet ditt åpnet seg med bestillingen for ${when}. Trykk «Send» der for å fullføre.`;
@@ -354,22 +349,36 @@ $("pinForm").addEventListener("submit",e=>{
   if($("pin").value!==CONFIG.pin){e.preventDefault();setErr("pin","Feil PIN. Prøv igjen.");return}
   admin=true; document.body.classList.add("admin"); $("adminBar").classList.add("on");
   $("loginBtn").hidden=true;
-  const d=loadDraft(); if(d)data=d;
   $("calTitle").textContent="Velg dag"; renderCal(); renderSlots();
 });
 $("logoutBtn").onclick=()=>{
   admin=false; document.body.classList.remove("admin"); $("adminBar").classList.remove("on");
   $("loginBtn").hidden=false; init();
 };
-$("publishBtn").onclick=()=>{
-  const out={blockedDays:[...data.blockedDays].sort(),blockedSlots:Object.fromEntries(Object.entries(data.blockedSlots).sort())};
-  $("json").value=JSON.stringify(out,null,2); $("pubDlg").showModal();
+$("publishBtn").onclick=async()=>{
+  if(!CONFIG.sheetUrl||!CONFIG.sheetUrl.startsWith("http")){
+    alert("Du må legge inn sheetUrl i CONFIG først!"); return;
+  }
+  const btn=$("publishBtn"); btn.disabled=true; btn.textContent="Lagrer…";
+  try{
+    await fetch(CONFIG.sheetUrl,{
+      method:"POST",
+      mode:"no-cors",
+      headers:{"Content-Type":"text/plain"},
+      body:JSON.stringify({
+        action:"updateAvailability",
+        pin:CONFIG.pin,
+        blockedDays:[...data.blockedDays].sort(),
+        blockedSlots:Object.fromEntries(Object.entries(data.blockedSlots).sort())
+      })
+    });
+    btn.textContent="Lagret i Google Sheets ✓";
+    setTimeout(()=>{btn.textContent="Lagre endringer";btn.disabled=false},2000);
+  }catch(e){
+    alert("Kunne ikke lagre til Google Sheets. Sjekk internettforbindelsen.");
+    btn.textContent="Lagre endringer"; btn.disabled=false;
+  }
 };
-$("copyJson").onclick=async()=>{
-  try{await navigator.clipboard.writeText($("json").value)}catch(e){$("json").select();document.execCommand("copy")}
-  $("copyJson").textContent="Kopiert ✓";setTimeout(()=>$("copyJson").textContent="Kopier",1800);
-};
-$("closePub").onclick=()=>$("pubDlg").close();
 
 $("yr").textContent=today.getFullYear();
 init();
