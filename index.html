@@ -187,7 +187,7 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
 const CONFIG = {
   saraEmail: "sara@dinepost.no",
   formspree: "https://formspree.io/f/mpprwplk",
-  sheetUrl: "https://script.google.com/macros/s/AKfycbxL6vHNYg5SfgA7fKX1iXshAGdpq-59MAXri-iHof_0ua-OhCIAHnRH5gNQkqGwEzUOng/exec",
+  sheetUrl: "https://script.google.com/macros/s/AKfycbydW7RoWcxcjkAtAcgKsqsWAkXZXgtWdxnAfv-G5loSg2DqLnCFF7eYLArHzI7ad7nOkQ/exec",
   pin: "1234",
   openWeekdays: [1,2,3,4,5,6],
   hours: ["10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00"],
@@ -207,6 +207,7 @@ let admin=false, view=new Date(today.getFullYear(),today.getMonth(),1), selDate=
 
 /* ---------- lagring ---------- */
 async function init(){
+  try{localStorage.removeItem("sara_draft")}catch(e){}
   try{
     const url=CONFIG.sheetUrl&&CONFIG.sheetUrl.startsWith("http")
       ? CONFIG.sheetUrl+"?t="+Date.now()
@@ -372,6 +373,8 @@ $("publishBtn").onclick=async()=>{
         blockedSlots:Object.fromEntries(Object.entries(data.blockedSlots).sort())
       })
     });
+    await new Promise(r=>setTimeout(r,800));
+    await init();
     btn.textContent="Lagret i Google Sheets ✓";
     setTimeout(()=>{btn.textContent="Lagre endringer";btn.disabled=false},2000);
   }catch(e){
