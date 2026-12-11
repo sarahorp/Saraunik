@@ -240,7 +240,7 @@ async function load(){
     sb.from("blocked_slots").select("day,slot"),
     sb.rpc("taken_slots",{from_day:key(today),to_day:key(maxDate)})
   ]);
-  if(d.error||s.error||t.error){banner("Kunne ikke hente ledige timer akkurat nå. Last siden på nytt om litt.");return}
+  if(d.error||s.error||t.error){const er=d.error||s.error||t.error;console.error(d.error,s.error,t.error);banner("Kunne ikke hente ledige timer: "+er.message);return}
   banner("");
   data.blockedDays=d.data.map(r=>r.day);
   data.blockedSlots={}; s.data.forEach(r=>(data.blockedSlots[r.day]||(data.blockedSlots[r.day]=[])).push(r.slot));
