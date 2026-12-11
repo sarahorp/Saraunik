@@ -31,7 +31,7 @@ header.hero{padding:56px 0 28px}
 .hero p{max-width:46ch;color:var(--muted);font-size:1.12rem;margin:18px 0 0}
 .admin-link{position:absolute;top:14px;right:16px;background:none;border:1px solid var(--line);border-radius:99px;padding:6px 14px;color:var(--muted);cursor:pointer;font-size:.88rem}
 .admin-link:hover{border-color:var(--accent);color:var(--accent)}
-main{display:grid;grid-template-columns:1.05fr 1fr;gap:22px;padding-bottom:60px;align-items:start}
+main{display:grid;grid-template-columns:1.05fr 1fr;gap:22px;padding-bottom:30px;align-items:start}
 @media(max-width:820px){main{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px}
 .card h2{font-size:1.35rem;margin-bottom:4px}
@@ -58,6 +58,8 @@ main{display:grid;grid-template-columns:1.05fr 1fr;gap:22px;padding-bottom:60px;
 .slot.sel{background:var(--accent);border-color:var(--accent);color:#fff}
 .slot:disabled{background:var(--busy);color:var(--muted);text-decoration:line-through;cursor:not-allowed;border-color:transparent}
 .slot.off{background:var(--busy);color:var(--danger);border-color:var(--danger);text-decoration:line-through}
+.slot.booked{background:var(--accent-soft);border-color:var(--accent);cursor:default;line-height:1.2}
+.slot.booked small{display:block;font-weight:400;font-size:.74rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .empty{color:var(--muted);padding:18px;border:1.5px dashed var(--line);border-radius:12px;text-align:center}
 form{margin-top:18px;display:grid;gap:14px}
 label{display:grid;gap:5px;font-weight:600;font-size:.94rem}
@@ -65,13 +67,14 @@ label small{font-weight:400;color:var(--muted)}
 input,textarea{padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);width:100%}
 input:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 input.bad{border-color:var(--danger)}
-.err{color:var(--danger);font-size:.85rem;font-weight:500;min-height:0}
+.err{color:var(--danger);font-size:.85rem;font-weight:500}
 .summary{background:var(--accent-soft);border-radius:12px;padding:12px 14px;font-weight:500}
 .btn{border:0;border-radius:14px;background:var(--accent);color:#fff;padding:14px 20px;font-weight:600;cursor:pointer;font-size:1rem}
 .btn:hover{filter:brightness(1.08)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:none;border:1.5px solid var(--line);color:var(--ink)}
-.btn.danger{background:var(--danger)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.small{padding:8px 14px;font-size:.9rem;border-radius:10px}
 .row{display:flex;gap:10px;flex-wrap:wrap}
 .admin-bar{display:none;background:var(--accent);color:#fff;padding:12px 0;position:sticky;top:0;z-index:5}
 .admin-bar.on{display:block}
@@ -81,21 +84,28 @@ input.bad{border-color:var(--danger)}
 body.admin .admin-box{display:block}
 .thanks{text-align:center;padding:30px 10px}
 .thanks h2{font-size:1.8rem;margin-bottom:10px}
+.banner{display:none;margin:0 0 18px;padding:12px 16px;border-radius:12px;background:var(--danger);color:#fff;font-weight:500}
+.banner.on{display:block}
+.bk-list{display:grid;gap:12px;margin-top:14px}
+.bk{border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:4px}
+.bk.bekreftet{border-color:var(--ok)}
+.bk a{color:var(--accent)}
+.bk .note{background:var(--bg);border-radius:10px;padding:8px 10px;font-size:.92rem;white-space:pre-wrap}
+.tag{font-size:.78rem;font-weight:600;border-radius:99px;padding:2px 10px;margin-left:6px;background:var(--accent-soft)}
+.tag.ok{background:var(--ok);color:#fff}
+#bookingsCard{margin-bottom:50px}
 dialog{border:0;border-radius:var(--r);padding:24px;max-width:380px;width:92%;background:var(--card);color:var(--ink)}
 dialog::backdrop{background:rgba(20,15,35,.55)}
+dialog form{margin:0;gap:12px}
 footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px}
-@media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
 </style>
 </head>
 <body>
 
 <div class="admin-bar" id="adminBar">
   <div class="wrap">
-    <span><strong>Sara-modus:</strong> trykk på en dag og kryss av timene som er opptatt.</span>
-    <span class="row">
-      <button id="publishBtn">Lagre endringer</button>
-      <button id="logoutBtn">Logg ut</button>
-    </span>
+    <span><strong>Sara-modus:</strong> trykk på en dag, og kryss av timene som er opptatt. Alt lagres med en gang.</span>
+    <button id="logoutBtn">Logg ut</button>
   </div>
 </div>
 
@@ -106,10 +116,12 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
     <p>Velg en dag som passer, et ledig tidspunkt, og legg igjen e-post og mobilnummer. Jeg tar kontakt og bekrefter timen din.</p>
   </header>
 
+  <div class="banner" id="banner" role="alert"></div>
+
   <main>
     <section class="card" aria-labelledby="calTitle">
       <h2 id="calTitle">1. Velg dag</h2>
-      <p class="sub" id="calSub">Dager som er krysset over er fullbooket.</p>
+      <p class="sub">Dager som er strøket over er fullbooket.</p>
       <div class="cal-head">
         <button class="nav" id="prev" aria-label="Forrige måned">‹</button>
         <strong id="monthLabel"></strong>
@@ -131,7 +143,7 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
         <div class="slots" id="slots"></div>
 
         <div class="admin-box" id="adminBox">
-          <p class="sub" style="margin-bottom:10px">Trykk på timene som er opptatt. De blir røde og kan ikke bestilles.</p>
+          <p class="sub" style="margin-bottom:10px">Røde timer er opptatt og kan ikke bestilles. Lilla timer er booket av kunder.</p>
           <div class="row">
             <button class="btn ghost" id="toggleDay" type="button"></button>
             <button class="btn ghost" id="clearDay" type="button">Alle timer ledige</button>
@@ -141,19 +153,19 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
         <form id="form" novalidate>
           <div class="summary" id="summary" hidden></div>
           <label>Navn
-            <input id="name" autocomplete="name" placeholder="Fornavn Etternavn">
+            <input id="name" autocomplete="name" placeholder="Fornavn Etternavn" maxlength="100">
             <span class="err" id="e-name"></span>
           </label>
           <label>E-post <small>(påkrevd)</small>
-            <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="deg@epost.no">
+            <input id="email" type="email" autocomplete="email" inputmode="email" placeholder="deg@epost.no" maxlength="200">
             <span class="err" id="e-email"></span>
           </label>
           <label>Mobilnummer <small>(påkrevd)</small>
-            <input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="900 00 000">
+            <input id="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="900 00 000" maxlength="30">
             <span class="err" id="e-phone"></span>
           </label>
           <label>Hva vil du ha tatovert? <small>(valgfritt)</small>
-            <textarea id="note" rows="3" placeholder="Motiv, størrelse og hvor på kroppen"></textarea>
+            <textarea id="note" rows="3" maxlength="1000" placeholder="Motiv, størrelse og hvor på kroppen"></textarea>
           </label>
           <button class="btn" type="submit" id="send">Send bestilling</button>
           <span class="err" id="e-form"></span>
@@ -161,70 +173,102 @@ footer{text-align:center;color:var(--muted);font-size:.88rem;padding:10px 0 40px
       </div>
 
       <div class="thanks" id="thanks" hidden>
-        <h2>Takk! 🎉</h2>
+        <h2>Takk!</h2>
         <p id="thanksText"></p>
         <button class="btn ghost" id="again">Bestill en ny time</button>
       </div>
     </section>
   </main>
+
+  <section class="card" id="bookingsCard" hidden>
+    <h2>Bestillinger</h2>
+    <p class="sub">Kommende timer. Avlyste timer blir ledige igjen.</p>
+    <div class="bk-list" id="bkList"></div>
+  </section>
+
   <footer>© <span id="yr"></span> Sara Tattoo Unik</footer>
 </div>
 
-<dialog id="pinDlg">
-  <form method="dialog" id="pinForm" style="margin:0">
-    <h3 style="margin-bottom:10px">Sara logg inn</h3>
-    <label>PIN-kode <input id="pin" type="password" inputmode="numeric" autocomplete="off"></label>
-    <span class="err" id="e-pin"></span>
-    <div class="row" style="margin-top:14px">
-      <button class="btn" id="pinOk" value="ok">Logg inn</button>
-      <button class="btn ghost" value="cancel" formnovalidate>Avbryt</button>
+<dialog id="loginDlg">
+  <form id="loginForm">
+    <h3>Sara logg inn</h3>
+    <label>E-post <input id="lEmail" type="email" autocomplete="username" required></label>
+    <label>Passord <input id="lPass" type="password" autocomplete="current-password" required></label>
+    <span class="err" id="e-login"></span>
+    <div class="row">
+      <button class="btn" type="submit" id="loginOk">Logg inn</button>
+      <button class="btn ghost" type="button" id="loginCancel">Avbryt</button>
     </div>
   </form>
 </dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
-/* ============ INNSTILLINGER – endre disse ============ */
+/* ============ INNSTILLINGER – lim inn dine Supabase-verdier her ============ */
 const CONFIG = {
-  saraEmail: "sara@dinepost.no",
-  formspree: "https://formspree.io/f/mpprwplk",
-  sheetUrl: "https://script.google.com/macros/s/AKfycbxL6vHNYg5SfgA7fKX1iXshAGdpq-59MAXri-iHof_0ua-OhCIAHnRH5gNQkqGwEzUOng/exec",
-  pin: "1234",
-  openWeekdays: [1,2,3,4,5,6],
+  supabaseUrl: "https://DITT-PROSJEKT.supabase.co",   // Project URL fra Supabase
+  supabaseKey: "DIN-ANON-NOKKEL",                      // anon / publishable key fra Supabase
+  formspree: "",                                       // valgfritt: https://formspree.io/f/xxxxxxx (e-postvarsel til Sara)
+  openWeekdays: [1,2,3,4,5,6],                         // 0=søn, 1=man ... 6=lør
   hours: ["10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00"],
   monthsAhead: 6
 };
-/* ====================================================== */
+/* ============================================================================ */
 
 const MONTHS=["januar","februar","mars","april","mai","juni","juli","august","september","oktober","november","desember"];
 const DAYN=["mandag","tirsdag","onsdag","torsdag","fredag","lørdag","søndag"];
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const key=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today=new Date(); today.setHours(0,0,0,0);
 const maxDate=new Date(today.getFullYear(),today.getMonth()+CONFIG.monthsAhead+1,0);
 
-let data={blockedDays:[],blockedSlots:{}};
+const configured=!/DITT-PROSJEKT|DIN-ANON/.test(CONFIG.supabaseUrl+CONFIG.supabaseKey);
+const sb=configured?supabase.createClient(CONFIG.supabaseUrl,CONFIG.supabaseKey):null;
+
+let data={blockedDays:[],blockedSlots:{},taken:{},names:{}};
+let bookings=[];
 let admin=false, view=new Date(today.getFullYear(),today.getMonth(),1), selDate=null, selTime=null;
 
-/* ---------- lagring ---------- */
-async function init(){
-  try{localStorage.removeItem("sara_draft")}catch(e){}
-  try{
-    const url=CONFIG.sheetUrl&&CONFIG.sheetUrl.startsWith("http")
-      ? CONFIG.sheetUrl+"?t="+Date.now()
-      : "availability.json?v="+Date.now();
-    const r=await fetch(url);
-    if(r.ok){const j=await r.json(); data={blockedDays:j.blockedDays||[],blockedSlots:j.blockedSlots||{}}}
-  }catch(e){/* bruker tom kalender hvis nettverk feiler */}
+function banner(msg){const b=$("banner");b.textContent=msg||"";b.classList.toggle("on",!!msg)}
+
+/* ---------- hent data fra Supabase ---------- */
+async function load(){
+  if(!configured){banner("Siden er ikke koblet til Supabase ennå. Fyll inn supabaseUrl og supabaseKey i index.html.");renderCal();renderSlots();return}
+  const [d,s,t]=await Promise.all([
+    sb.from("blocked_days").select("day"),
+    sb.from("blocked_slots").select("day,slot"),
+    sb.rpc("taken_slots",{from_day:key(today),to_day:key(maxDate)})
+  ]);
+  if(d.error||s.error||t.error){banner("Kunne ikke hente ledige timer akkurat nå. Last siden på nytt om litt.");return}
+  banner("");
+  data.blockedDays=d.data.map(r=>r.day);
+  data.blockedSlots={}; s.data.forEach(r=>(data.blockedSlots[r.day]||(data.blockedSlots[r.day]=[])).push(r.slot));
+  data.taken={}; data.names={};
+  t.data.forEach(r=>(data.taken[r.day]||(data.taken[r.day]=[])).push(r.slot));
+  if(admin)await loadBookings();
   renderCal(); renderSlots();
+}
+async function loadBookings(){
+  const {data:rows,error}=await sb.from("bookings").select("*").order("day").order("slot");
+  if(error){banner("Kunne ikke hente bestillinger.");return}
+  bookings=rows;
+  data.taken={}; data.names={};
+  rows.filter(b=>b.status!=="avlyst").forEach(b=>{
+    (data.taken[b.day]||(data.taken[b.day]=[])).push(b.slot);
+    (data.names[b.day]||(data.names[b.day]={}))[b.slot]=b.name;
+  });
+  renderBookings();
 }
 
 /* ---------- logikk ---------- */
 const isOpen=d=>CONFIG.openWeekdays.includes(d.getDay());
 const dayBlocked=k=>data.blockedDays.includes(k);
 const slotBlocked=(k,t)=>(data.blockedSlots[k]||[]).includes(t);
-const allSlotsBlocked=k=>CONFIG.hours.every(t=>slotBlocked(k,t));
-const dayFull=k=>dayBlocked(k)||allSlotsBlocked(k);
-const someBlocked=k=>(data.blockedSlots[k]||[]).length>0;
+const slotTaken=(k,t)=>(data.taken[k]||[]).includes(t);
+const slotOff=(k,t)=>dayBlocked(k)||slotBlocked(k,t)||slotTaken(k,t);
+const dayFull=k=>CONFIG.hours.every(t=>slotOff(k,t));
+const someOff=k=>CONFIG.hours.some(t=>slotOff(k,t));
 
 /* ---------- kalender ---------- */
 function renderCal(){
@@ -244,7 +288,7 @@ function renderCal(){
     if(+dt===+today)cls.push("today");
     if(selDate===k)cls.push("sel");
     if(!past&&!closed&&full)cls.push("busy");
-    if(!past&&!closed&&!full&&someBlocked(k))cls.push("partial");
+    if(!past&&!closed&&!full&&someOff(k))cls.push("partial");
     const dis=past||closed||(!admin&&full);
     h+=`<button class="${cls.join(" ")}" data-k="${k}" ${dis?"disabled":""} aria-label="${d}. ${MONTHS[dt.getMonth()]}${full?", opptatt":""}">${d}</button>`;
   }
@@ -260,15 +304,21 @@ $("next").onclick=()=>{view=new Date(view.getFullYear(),view.getMonth()+1,1);ren
 
 /* ---------- timer ---------- */
 function niceDate(k){const [y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);return DAYN[(dt.getDay()+6)%7]+" "+d+". "+MONTHS[m-1]+" "+y}
+function niceShort(k){const [y,m,d]=k.split("-").map(Number);const dt=new Date(y,m-1,d);return DAYN[(dt.getDay()+6)%7].slice(0,3)+" "+d+". "+MONTHS[m-1].slice(0,3)}
 function renderSlots(){
   const box=$("slots");
   if(!selDate){$("slotSub").textContent="Velg en dag i kalenderen først.";box.innerHTML="";updateForm();return}
+  if(selTime&&slotOff(selDate,selTime))selTime=null;
   $("slotSub").textContent=niceDate(selDate);
   if(!admin&&dayFull(selDate)){box.innerHTML='<div class="empty" style="grid-column:1/-1">Denne dagen er fullbooket. Velg en annen dag.</div>';updateForm();return}
   box.innerHTML=CONFIG.hours.map(t=>{
-    const off=dayBlocked(selDate)||slotBlocked(selDate,t);
-    if(admin)return `<button class="slot ${off?"off":""}" data-t="${t}" type="button" aria-pressed="${off}">${t}</button>`;
-    return `<button class="slot ${selTime===t?"sel":""}" data-t="${t}" type="button" ${off?"disabled":""}>${t}</button>`;
+    if(admin){
+      const who=(data.names[selDate]||{})[t];
+      if(who)return `<button class="slot booked" data-t="${t}" type="button" disabled>${t}<small>${esc(who)}</small></button>`;
+      const off=dayBlocked(selDate)||slotBlocked(selDate,t);
+      return `<button class="slot ${off?"off":""}" data-t="${t}" type="button" aria-pressed="${off}">${t}</button>`;
+    }
+    return `<button class="slot ${selTime===t?"sel":""}" data-t="${t}" type="button" ${slotOff(selDate,t)?"disabled":""}>${t}</button>`;
   }).join("");
   if(admin){
     $("toggleDay").textContent=dayBlocked(selDate)?"Åpne hele dagen":"Hele dagen opptatt";
@@ -276,114 +326,124 @@ function renderSlots(){
   }
   updateForm();
 }
-$("slots").addEventListener("click",e=>{
-  const b=e.target.closest(".slot"); if(!b)return;
+async function adminWrite(promise){
+  const {error}=await promise;
+  if(error)banner("Kunne ikke lagre endringen. Er du fortsatt logget inn?");
+  await load();
+}
+$("slots").addEventListener("click",async e=>{
+  const b=e.target.closest(".slot"); if(!b||b.disabled)return;
   const t=b.dataset.t;
   if(admin){
-    const arr=data.blockedSlots[selDate]||(data.blockedSlots[selDate]=[]);
-    const i=arr.indexOf(t); i>=0?arr.splice(i,1):arr.push(t);
-    if(!arr.length)delete data.blockedSlots[selDate];
-    renderCal(); renderSlots();
+    b.disabled=true;
+    await adminWrite(slotBlocked(selDate,t)
+      ? sb.from("blocked_slots").delete().eq("day",selDate).eq("slot",t)
+      : sb.from("blocked_slots").insert({day:selDate,slot:t}));
   }else{selTime=t;renderSlots()}
 });
-$("toggleDay").onclick=()=>{
-  const i=data.blockedDays.indexOf(selDate);
-  i>=0?data.blockedDays.splice(i,1):data.blockedDays.push(selDate);
-  renderCal(); renderSlots();
-};
-$("clearDay").onclick=()=>{
-  data.blockedDays=data.blockedDays.filter(k=>k!==selDate); delete data.blockedSlots[selDate];
-  renderCal(); renderSlots();
+$("toggleDay").onclick=()=>adminWrite(dayBlocked(selDate)
+  ? sb.from("blocked_days").delete().eq("day",selDate)
+  : sb.from("blocked_days").insert({day:selDate}));
+$("clearDay").onclick=async()=>{
+  await sb.from("blocked_days").delete().eq("day",selDate);
+  await adminWrite(sb.from("blocked_slots").delete().eq("day",selDate));
 };
 
 /* ---------- skjema ---------- */
 function updateForm(){
-  const f=$("form"); f.hidden=admin; 
+  $("form").hidden=admin;
   const s=$("summary");
   if(selDate&&selTime){s.hidden=false;s.textContent=niceDate(selDate)+" kl. "+selTime}else s.hidden=true;
 }
 const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
-const cleanPhone=v=>v.replace(/[\s\-()]/g,"");
-const validPhone=v=>/^(\+|00)?\d{8,14}$/.test(cleanPhone(v));
+const validPhone=v=>v.replace(/\D/g,"").length>=8&&/^[+\d\s\-()]+$/.test(v);
 function setErr(id,msg){$("e-"+id).textContent=msg||"";const i=$(id);if(i)i.classList.toggle("bad",!!msg)}
 
 $("form").addEventListener("submit",async e=>{
   e.preventDefault();
+  if(!configured){$("e-form").textContent="Siden er ikke koblet til databasen ennå.";return}
   let ok=true;
   const name=$("name").value.trim(),email=$("email").value.trim(),phone=$("phone").value.trim(),note=$("note").value.trim();
-  setErr("name",name?"":"Skriv inn navnet ditt."); if(!name)ok=false;
+  setErr("name",name.length>=2?"":"Skriv inn navnet ditt."); if(name.length<2)ok=false;
   setErr("email",validEmail(email)?"":"Skriv inn en gyldig e-postadresse."); if(!validEmail(email))ok=false;
   setErr("phone",validPhone(phone)?"":"Skriv inn et mobilnummer med minst 8 siffer."); if(!validPhone(phone))ok=false;
   if(!selDate||!selTime){$("e-form").textContent="Velg dag og tidspunkt først.";ok=false}else $("e-form").textContent="";
   if(!ok)return;
 
   const when=niceDate(selDate)+" kl. "+selTime;
-  const body=`Ny timebestilling\n\nTidspunkt: ${when}\nNavn: ${name}\nE-post: ${email}\nMobil: ${phone}\nMotiv: ${note||"–"}`;
   $("send").disabled=true; $("send").textContent="Sender…";
-  try{
-    if(CONFIG.formspree){
-      const r=await fetch(CONFIG.formspree,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
-        body:JSON.stringify({_subject:"Ny timebestilling – "+when,tidspunkt:when,navn:name,epost:email,mobil:phone,motiv:note,_replyto:email})});
-      if(!r.ok)throw new Error("send");
-    }else{
-      location.href="mailto:"+CONFIG.saraEmail+"?subject="+encodeURIComponent("Timebestilling – "+when)+"&body="+encodeURIComponent(body);
-    }
-    if(CONFIG.sheetUrl&&CONFIG.sheetUrl.startsWith("http")){
-      fetch(CONFIG.sheetUrl,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},
-        body:JSON.stringify({action:"newBooking",tidspunkt:when,navn:name,epost:email,mobil:phone,motiv:note||"–"})});
-    }
-    $("thanksText").textContent=CONFIG.formspree
-      ?`Bestillingen for ${when} er sendt. Du hører fra meg på ${email} eller mobil ${phone}.`
-      :`E-postprogrammet ditt åpnet seg med bestillingen for ${when}. Trykk «Send» der for å fullføre.`;
-    $("bookView").hidden=true; $("thanks").hidden=false;
-  }catch(err){
-    $("e-form").textContent="Noe gikk galt ved sending. Prøv igjen om litt.";
-  }
+  const {data:res,error}=await sb.rpc("book_slot",{p_day:selDate,p_slot:selTime,p_name:name,p_email:email,p_phone:phone,p_note:note});
   $("send").disabled=false; $("send").textContent="Send bestilling";
+
+  if(error){$("e-form").textContent="Noe gikk galt ved sending. Prøv igjen om litt.";return}
+  if(res!=="ok"){
+    const msg={taken:"Noen rakk akkurat denne timen. Velg et annet tidspunkt.",unavailable:"Denne timen er ikke lenger ledig. Velg et annet tidspunkt.",
+      past:"Du kan ikke bestille tilbake i tid.",invalid:"Sjekk at navn, e-post og mobilnummer er riktig utfylt."}[res]||"Bestillingen gikk ikke gjennom. Prøv igjen.";
+    $("e-form").textContent=msg; selTime=null; await load(); return;
+  }
+  if(CONFIG.formspree){
+    fetch(CONFIG.formspree,{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify({_subject:"Ny timebestilling – "+when,tidspunkt:when,navn:name,epost:email,mobil:phone,motiv:note,_replyto:email})}).catch(()=>{});
+  }
+  $("thanksText").textContent=`Bestillingen din for ${when} er mottatt. Du hører fra Sara på ${email} eller mobil ${phone} når timen er bekreftet.`;
+  $("bookView").hidden=true; $("thanks").hidden=false;
+  selTime=null; load();
 });
 $("again").onclick=()=>{$("thanks").hidden=true;$("bookView").hidden=false;$("form").reset();selTime=null;renderSlots()};
 
-/* ---------- Sara-modus ---------- */
-$("loginBtn").onclick=()=>{ if(admin)return; $("pin").value="";setErr("pin","");$("pinDlg").showModal();$("pin").focus()};
-$("pinForm").addEventListener("submit",e=>{
-  if(e.submitter&&e.submitter.value==="cancel")return;
-  if($("pin").value!==CONFIG.pin){e.preventDefault();setErr("pin","Feil PIN. Prøv igjen.");return}
-  admin=true; document.body.classList.add("admin"); $("adminBar").classList.add("on");
-  $("loginBtn").hidden=true;
-  $("calTitle").textContent="Velg dag"; renderCal(); renderSlots();
+/* ---------- bestillinger (kun Sara) ---------- */
+function renderBookings(){
+  const list=bookings.filter(b=>b.status!=="avlyst"&&b.day>=key(today)).sort((a,b)=>(a.day+a.slot).localeCompare(b.day+b.slot));
+  $("bkList").innerHTML=list.length?list.map(b=>`
+    <div class="bk ${esc(b.status)}">
+      <div><strong>${esc(niceShort(b.day))} kl. ${esc(b.slot)}</strong><span class="tag ${b.status==="bekreftet"?"ok":""}">${b.status==="bekreftet"?"Bekreftet":"Ny"}</span></div>
+      <div>${esc(b.name)}</div>
+      <div><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></div>
+      <div><a href="tel:${esc(b.phone.replace(/\s/g,""))}">${esc(b.phone)}</a></div>
+      ${b.note?`<div class="note">${esc(b.note)}</div>`:""}
+      <div class="row" style="margin-top:6px">
+        ${b.status!=="bekreftet"?`<button class="btn small" data-a="bekreftet" data-id="${b.id}">Bekreft</button>`:""}
+        <button class="btn ghost small" data-a="avlyst" data-id="${b.id}">Avlys</button>
+      </div>
+    </div>`).join(""):'<div class="empty">Ingen kommende bestillinger ennå.</div>';
+}
+$("bkList").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-a]"); if(!b)return;
+  if(b.dataset.a==="avlyst"&&!confirm("Avlyse denne timen? Tidspunktet blir ledig igjen."))return;
+  b.disabled=true;
+  await adminWrite(sb.from("bookings").update({status:b.dataset.a}).eq("id",b.dataset.id));
 });
-$("logoutBtn").onclick=()=>{
+
+/* ---------- Sara-innlogging ---------- */
+async function enterAdmin(){
+  admin=true; document.body.classList.add("admin"); $("adminBar").classList.add("on");
+  $("loginBtn").hidden=true; $("bookingsCard").hidden=false; $("calTitle").textContent="Velg dag";
+  await load();
+}
+$("loginBtn").onclick=()=>{ if(!configured){banner("Fyll inn Supabase-nøklene i index.html først.");return} setErr("login","");$("loginDlg").showModal();$("lEmail").focus()};
+$("loginCancel").onclick=()=>$("loginDlg").close();
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();
+  $("loginOk").disabled=true;
+  const {error}=await sb.auth.signInWithPassword({email:$("lEmail").value.trim(),password:$("lPass").value});
+  $("loginOk").disabled=false;
+  if(error){$("e-login").textContent="Feil e-post eller passord.";return}
+  $("lPass").value=""; $("loginDlg").close(); enterAdmin();
+});
+$("logoutBtn").onclick=async()=>{
+  await sb.auth.signOut();
   admin=false; document.body.classList.remove("admin"); $("adminBar").classList.remove("on");
-  $("loginBtn").hidden=false; init();
-};
-$("publishBtn").onclick=async()=>{
-  if(!CONFIG.sheetUrl||!CONFIG.sheetUrl.startsWith("http")){
-    alert("Du må legge inn sheetUrl i CONFIG først!"); return;
-  }
-  const btn=$("publishBtn"); btn.disabled=true; btn.textContent="Lagrer…";
-  try{
-    await fetch(CONFIG.sheetUrl,{
-      method:"POST",
-      mode:"no-cors",
-      headers:{"Content-Type":"text/plain"},
-      body:JSON.stringify({
-        action:"updateAvailability",
-        pin:CONFIG.pin,
-        blockedDays:[...data.blockedDays].sort(),
-        blockedSlots:Object.fromEntries(Object.entries(data.blockedSlots).sort())
-      })
-    });
-    await new Promise(r=>setTimeout(r,800));
-    await init();
-    btn.textContent="Lagret i Google Sheets ✓";
-    setTimeout(()=>{btn.textContent="Lagre endringer";btn.disabled=false},2000);
-  }catch(e){
-    alert("Kunne ikke lagre til Google Sheets. Sjekk internettforbindelsen.");
-    btn.textContent="Lagre endringer"; btn.disabled=false;
-  }
+  $("loginBtn").hidden=false; $("bookingsCard").hidden=true; bookings=[]; selTime=null;
+  await load();
 };
 
-$("yr").textContent=today.getFullYear();
+/* ---------- start ---------- */
+async function init(){
+  $("yr").textContent=today.getFullYear();
+  if(configured){const {data:{session}}=await sb.auth.getSession(); if(session){await enterAdmin();}else await load()}
+  else await load();
+  setInterval(()=>{if(!document.hidden&&$("thanks").hidden)load()},60000);
+}
 init();
 </script>
 </body>
